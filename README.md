@@ -128,7 +128,7 @@ To see the contents of a hook, type `memy hook <hookname>`. In future, we'll pro
 
 | Tool | How to Install |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| bash | Run `echo 'source <(memy hook bash)' >> ~/.bashrc` |
+| bash | Run `echo 'source <(memy hook bash)' >> ~/.bashrc` (if you use [bash-preexec](https://github.com/rcaloras/bash-preexec), source the hook after it) |
 | fish | Run `memy hook fish.fish >> ~/.config/fish/config.fish` |
 | lfrc | Run `memy hook lfrc >> ~/.config/lf/lfrc` |
 | neovim | Run `memy hook neovim.lua > ~/.config/nvim/plugin/memy.lua` |
