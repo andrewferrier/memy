@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 
-_memy_note_hook() {
-  # For performance
-  [[ -n "$BASH_COMMAND" ]] || return
-
+_memy_note_words() {
   local -a words
-  IFS=' ' read -r -a words <<<"$BASH_COMMAND"
+  local word expanded
+  IFS=' ' read -r -a words <<<"$1"
 
   for word in "${words[@]}"; do
-    local expanded="${word/#\~/$HOME}"
-    # shellcheck disable=SC2154
+    expanded="${word/#\~/$HOME}"
     if [[ -e "$expanded" ]]; then
       memy \
         --config denied_files_warn_on_note=false \
@@ -19,20 +16,36 @@ _memy_note_hook() {
   done
 }
 
-_memy_install_debug_trap() {
+# DEBUG trap handler, used when bash-preexec isn't loaded
+_memy_note_hook() {
+  # For performance
+  [[ -n "$BASH_COMMAND" ]] || return
+
+  _memy_note_words "$BASH_COMMAND"
+}
+
+# bash-preexec handler; $1 is the command line about to be executed
+_memy_preexec() {
+  _memy_note_words "$1"
+  return 0
+}
+
+_memy_install_hook() {
   if [[ -n "${_MEMY_BASH_HOOK_INSTALLED:-}" ]]; then
     return 0
   fi
 
-  # FIXME: This is not very reliable as it will still overwrite existing DEBUG traps -
-  # should improve this with something like
-  # https://github.com/rcaloras/bash-preexec
-  trap "_memy_note_hook" DEBUG
+  if [[ -n "${bash_preexec_imported:-}" || -n "${__bp_imported:-}" ]]; then
+    # https://github.com/rcaloras/bash-preexec: shares the hook with other tools
+    # (atuin, starship, ...) and runs once per command line
+    preexec_functions+=(_memy_preexec)
+  else
+    # Note this overwrites any existing DEBUG trap
+    trap "_memy_note_hook" DEBUG
+  fi
 
   _MEMY_BASH_HOOK_INSTALLED=1
 }
-
-_memy_install_debug_trap
 
 _memy_select() {
   local selected
@@ -89,3 +102,7 @@ if ! declare -f zi &>/dev/null && ! command -v zi &>/dev/null; then
     result="$(memy list -d --pretty-paths --output-filter --zoxide-compatible -- "$@")" && cd "$result"
   }
 fi
+
+# Install last: a DEBUG trap installed earlier would already fire for the
+# rest of this file while it is being sourced.
+_memy_install_hook
