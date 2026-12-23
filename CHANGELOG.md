@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1](https://github.com/andrewferrier/memy/compare/v1.0.0...v1.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* Update various packages ([835b8fa](https://github.com/andrewferrier/memy/commit/835b8fae7c98d6fe162f1e1e01f577389279986f))
+* Use bash-preexec in bash hook when available, install hook last ([3e3f253](https://github.com/andrewferrier/memy/commit/3e3f2532d56d18ba0b7e3622a94cb1ecb5d59348))
+* Use bash-preexec in bash hook when available, install hook last ([d85fc4f](https://github.com/andrewferrier/memy/commit/d85fc4fb59cb96317b55bee5a6bf2941719d3f02))
+
 ## [1.0.0](https://github.com/andrewferrier/memy/compare/v0.22.0...v1.0.0) (2026-08-16)
 
 
