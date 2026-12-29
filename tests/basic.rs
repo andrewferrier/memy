@@ -235,7 +235,7 @@ fn test_help_flag() {
     let output = memy_cmd_test_defaults(&ctx.db_path, None, &["--help"]);
 
     assert!(output.status.success());
-    assert!(!output.stdout.is_empty());
+    assert_ne!(output.stdout, Vec::<u8>::new());
 }
 
 #[test]

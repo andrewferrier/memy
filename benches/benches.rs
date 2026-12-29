@@ -77,8 +77,13 @@ fn setup_list_bench_db(db_dir: &Path, paths: &[String]) {
 fn get_entries_in_sqlite(db_dir: &Path) -> usize {
     let conn = rusqlite::Connection::open(db_dir.join("memy.sqlite3"))
         .expect("Failed to open SQLite database");
-    conn.query_row("SELECT COUNT(*) FROM paths;", [], |row| row.get(0))
-        .expect("Failed to query paths table")
+    usize::try_from(
+        conn.query_row("SELECT COUNT(*) FROM paths;", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .expect("Failed to query paths table"),
+    )
+    .expect("Path count does not fit usize")
 }
 
 fn benchmark_note_command(c: &mut Criterion) {

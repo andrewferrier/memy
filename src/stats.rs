@@ -1,6 +1,6 @@
 use crate::utils::db::FromRow as _;
-use chrono::{Datelike as _, Local, TimeZone as _, Timelike as _};
 use core::error::Error;
+use jiff::{Span, Timestamp, civil::DateTime, tz::TimeZone};
 use rusqlite::Connection;
 use rusqlite::{OptionalExtension as _, params};
 use std::collections::BTreeMap;
@@ -59,35 +59,40 @@ impl TimeGranularity {
         let dt = get_datetime_local(timestamp);
 
         match self {
-            Self::Hour => Local
-                .with_ymd_and_hms(dt.year(), dt.month(), dt.day(), dt.hour(), 0, 0)
-                .single()
+            Self::Hour => DateTime::new(dt.year(), dt.month(), dt.day(), dt.hour(), 0, 0, 0)
                 .expect("valid date")
-                .timestamp(),
-            Self::Day => Local
-                .with_ymd_and_hms(dt.year(), dt.month(), dt.day(), 0, 0, 0)
-                .single()
+                .to_zoned_datetime(TimeZone::system())
+                .expect("valid zone")
+                .timestamp()
+                .as_second(),
+            Self::Day => DateTime::new(dt.year(), dt.month(), dt.day(), 0, 0, 0, 0)
                 .expect("valid date")
-                .timestamp(),
+                .to_zoned_datetime(TimeZone::system())
+                .expect("valid zone")
+                .timestamp()
+                .as_second(),
             Self::Week => {
-                let weekday_offset = i64::from(dt.weekday().num_days_from_monday());
-                let day_start = Local
-                    .with_ymd_and_hms(dt.year(), dt.month(), dt.day(), 0, 0, 0)
-                    .single()
+                let weekday_offset = i64::from(dt.weekday().to_monday_zero_offset());
+                let day_start = DateTime::new(dt.year(), dt.month(), dt.day(), 0, 0, 0, 0)
                     .expect("valid date")
-                    .timestamp();
+                    .to_zoned_datetime(TimeZone::system())
+                    .expect("valid zone")
+                    .timestamp()
+                    .as_second();
                 day_start - weekday_offset * 86_400
             }
-            Self::Month => Local
-                .with_ymd_and_hms(dt.year(), dt.month(), 1, 0, 0, 0)
-                .single()
+            Self::Month => DateTime::new(dt.year(), dt.month(), 1, 0, 0, 0, 0)
                 .expect("valid date")
-                .timestamp(),
-            Self::Year => Local
-                .with_ymd_and_hms(dt.year(), 1, 1, 0, 0, 0)
-                .single()
+                .to_zoned_datetime(TimeZone::system())
+                .expect("valid zone")
+                .timestamp()
+                .as_second(),
+            Self::Year => DateTime::new(dt.year(), 1, 1, 0, 0, 0, 0)
                 .expect("valid date")
-                .timestamp(),
+                .to_zoned_datetime(TimeZone::system())
+                .expect("valid zone")
+                .timestamp()
+                .as_second(),
         }
     }
 
@@ -100,40 +105,33 @@ impl TimeGranularity {
                 // cause the iteration to miss a bucket that starting_timestamp() computed
                 // via the same calendar-aware approach.
                 let dt = get_datetime_local(timestamp);
-                let next_date = dt.date_naive() + chrono::Days::new(7);
-                Local
-                    .with_ymd_and_hms(
-                        next_date.year(),
-                        next_date.month(),
-                        next_date.day(),
-                        0,
-                        0,
-                        0,
-                    )
-                    .single()
+                dt.checked_add(Span::new().days(7))
                     .expect("valid date")
                     .timestamp()
+                    .as_second()
             }
             Self::Month => {
                 let dt = get_datetime_local(timestamp);
                 let (year, month) = if dt.month() == 12 {
-                    (dt.year() + 1, 1_u32)
+                    (dt.year() + 1, 1_i8)
                 } else {
                     (dt.year(), dt.month() + 1)
                 };
-                Local
-                    .with_ymd_and_hms(year, month, 1, 0, 0, 0)
-                    .single()
+                DateTime::new(year, month, 1, 0, 0, 0, 0)
                     .expect("valid date")
+                    .to_zoned_datetime(TimeZone::system())
+                    .expect("valid zone")
                     .timestamp()
+                    .as_second()
             }
             Self::Year => {
                 let dt = get_datetime_local(timestamp);
-                Local
-                    .with_ymd_and_hms(dt.year() + 1, 1, 1, 0, 0, 0)
-                    .single()
+                DateTime::new(dt.year() + 1, 1, 1, 0, 0, 0, 0)
                     .expect("valid date")
+                    .to_zoned_datetime(TimeZone::system())
+                    .expect("valid zone")
                     .timestamp()
+                    .as_second()
             }
         }
     }
@@ -142,14 +140,14 @@ impl TimeGranularity {
         let dt = get_datetime_local(timestamp);
 
         match self {
-            Self::Hour => dt.format("%d %H:00").to_string(),
-            Self::Day => dt.format("%m-%d").to_string(),
+            Self::Hour => dt.strftime("%d %H:00").to_string(),
+            Self::Day => dt.strftime("%m-%d").to_string(),
             Self::Week => {
-                let iso = dt.iso_week();
+                let iso = dt.iso_week_date();
                 format!("{}-W{:02}", iso.year(), iso.week())
             }
-            Self::Month => dt.format("%Y-%m").to_string(),
-            Self::Year => dt.format("%Y").to_string(),
+            Self::Month => dt.strftime("%Y-%m").to_string(),
+            Self::Year => dt.strftime("%Y").to_string(),
         }
     }
 }
@@ -213,14 +211,14 @@ fn build_histogram(counts: &[NotedCount]) -> Vec<(String, usize)> {
 
     // Number of log-2 buckets needed: floor(log2(max_count)) + 1, capped at 63.
     // Bucket 0 = [1, 1]; bucket n >= 1 = [2^n, 2^(n+1)-1].
-    let n_buckets = ((u64::BITS - max_count.leading_zeros()) as usize).min(63);
+    let n_buckets = (max_count.bit_width() as usize).min(63);
     let mut bucket_counts = vec![0_usize; n_buckets];
 
     for &count in counts {
         if count == 0 {
             continue;
         }
-        let idx = ((u64::BITS - count.leading_zeros() - 1) as usize).min(n_buckets - 1);
+        let idx = ((count.bit_width() - 1) as usize).min(n_buckets - 1);
         bucket_counts[idx] += 1;
     }
 
@@ -363,7 +361,7 @@ pub fn command(args: &cli::StatsArgs) -> Result<(), Box<dyn Error>> {
         if stats.all_timestamps.len() >= 2 {
             let (time_title, time_entries) = build_time_chart(
                 &stats.all_timestamps,
-                Local::now().timestamp(),
+                Timestamp::now().as_second(),
                 terminal_width,
             );
             if !time_entries.is_empty() {
@@ -422,7 +420,7 @@ mod tests {
     #[test]
     fn test_histogram_empty() {
         let result = build_histogram(&[]);
-        assert!(result.is_empty());
+        assert_eq!(result, Vec::<(String, usize)>::new());
     }
 
     #[test]
@@ -430,12 +428,12 @@ mod tests {
         let base: i64 = 1_700_000_000;
 
         let (title, entries) = build_time_chart(&[], base, 80);
-        assert!(title.is_empty());
-        assert!(entries.is_empty());
+        assert_eq!(title, "");
+        assert_eq!(entries, Vec::<(String, usize)>::new());
 
         let (title2, entries2) = build_time_chart(&[1_000_000], base, 80);
-        assert!(title2.is_empty());
-        assert!(entries2.is_empty());
+        assert_eq!(title2, "");
+        assert_eq!(entries2, Vec::<(String, usize)>::new());
     }
 
     #[test]
@@ -447,7 +445,7 @@ mod tests {
         let timestamps = vec![base, base + span];
         let (title, entries) = build_time_chart(&timestamps, base + span, 80);
         assert!(title.contains("hour"), "Expected hourly, got: {title}");
-        assert!(!entries.is_empty());
+        assert_ne!(entries, Vec::<(String, usize)>::new());
     }
 
     #[test]
@@ -457,7 +455,7 @@ mod tests {
         let span = 3 * 86_400_i64;
         let (title, entries) = build_time_chart(&[base, base + span], base + span, 80);
         assert!(title.contains("day"), "Expected daily, got: {title}");
-        assert!(!entries.is_empty());
+        assert_ne!(entries, Vec::<(String, usize)>::new());
     }
 
     #[test]
@@ -485,7 +483,7 @@ mod tests {
         let span = 3 * 365 * 86_400_i64;
         let (title, entries) = build_time_chart(&[base, base + span], base + span, 80);
         assert!(title.contains("year"), "Expected yearly, got: {title}");
-        assert!(!entries.is_empty());
+        assert_ne!(entries, Vec::<(String, usize)>::new());
     }
 
     #[test]
@@ -493,7 +491,7 @@ mod tests {
         let ts: i64 = 1_700_000_000;
         let timestamps = vec![ts, ts, ts];
         let (title, entries) = build_time_chart(&timestamps, ts, 80);
-        assert!(!title.is_empty());
+        assert_ne!(title, "");
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].1, 3);
     }

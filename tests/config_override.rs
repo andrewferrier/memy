@@ -180,10 +180,10 @@ fn test_legacy_use_tilde_on_list_config_file_is_supported() {
 
     create_config_file(
         &ctx.config_path,
-        r#"
+        r"
 import_on_first_use = false
 use_tilde_on_list = true
-"#,
+",
     );
 
     note_path(&ctx.db_path, Some(&ctx.config_path), "~", 1, &[], &[]);
@@ -197,11 +197,11 @@ fn test_use_pretty_paths_takes_precedence_over_legacy_key_in_config_file() {
 
     create_config_file(
         &ctx.config_path,
-        r#"
+        r"
 import_on_first_use = false
 use_pretty_paths = false
 use_tilde_on_list = true
-"#,
+",
     );
 
     note_path(&ctx.db_path, Some(&ctx.config_path), "~", 1, &[], &[]);

@@ -112,7 +112,11 @@ fn insert_into_db(
              ON CONFLICT(path) DO UPDATE SET
              noted_count = noted_count + excluded.noted_count,
              last_noted_timestamp = excluded.last_noted_timestamp",
-            rusqlite::params![entry.path, entry.noted_count, entry.last_noted_timestamp],
+            rusqlite::params![
+                entry.path,
+                entry.noted_count.cast_signed(),
+                entry.last_noted_timestamp
+            ],
         )
         .map_err(|e| format!("Failed to insert or update entry into database: {e}"))?;
         debug!("Imported entry for file {}", entry.path);

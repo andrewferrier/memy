@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn test_render_bar_chart_empty() {
         let output = render_bar_chart("Empty", &[], 80);
-        assert!(output.is_empty());
+        assert_eq!(output, "");
     }
 
     #[allow(clippy::unwrap_used, reason = "unwrap OK inside tests")]
@@ -232,14 +232,14 @@ mod tests {
     #[test]
     fn test_render_column_chart_empty() {
         let output = render_column_chart("Empty", &[], 80);
-        assert!(output.is_empty());
+        assert_eq!(output, "");
     }
 
     #[test]
     fn test_render_column_chart_single_column() {
         let entries = vec![("2024-01".to_owned(), 5)];
         let output = render_column_chart("Test", &entries, 80);
-        assert!(!output.is_empty());
+        assert_ne!(output, "");
         assert!(output.contains('┤'));
     }
 

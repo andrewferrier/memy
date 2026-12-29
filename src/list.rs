@@ -96,7 +96,7 @@ fn format_results(results: &[PathFrecency], args: &ListArgs) -> Result<String, B
         "json" => {
             let json_output = serde_json::to_string_pretty(&results)
                 .expect("Failed to serialize results to JSON");
-            Ok(format!("{}\n", &json_output))
+            Ok(format!("{json_output}\n"))
         }
         "csv" => {
             let mut wtr = csv::Writer::from_writer(Vec::new());

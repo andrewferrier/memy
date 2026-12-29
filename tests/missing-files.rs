@@ -21,7 +21,7 @@ fn test_note_nonexistent_file_ignore_silently() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.is_empty());
     let lines = list_paths(&ctx.db_path, Some(&ctx.config_path), &[], &[]);
-    assert!(lines.is_empty());
+    assert_eq!(lines, Vec::<String>::new());
 }
 
 #[test]
@@ -42,5 +42,5 @@ fn test_note_nonexistent_file_ignore_with_warning() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("does not exist"));
     let lines = list_paths(&ctx.db_path, Some(&ctx.config_path), &[], &[]);
-    assert!(lines.is_empty());
+    assert_eq!(lines, Vec::<String>::new());
 }

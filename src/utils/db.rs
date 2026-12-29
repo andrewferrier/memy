@@ -29,7 +29,7 @@ impl FromRow for TablePathsEntry {
     fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Self> {
         Ok(Self {
             path: row.get("path")?,
-            noted_count: row.get("noted_count")?,
+            noted_count: row.get::<_, i64>("noted_count")?.cast_unsigned(),
             last_noted_timestamp: row.get("last_noted_timestamp")?,
         })
     }

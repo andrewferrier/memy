@@ -18,8 +18,7 @@ pub fn is_command_available(cmd: &str) -> bool {
     Command::new(cmd)
         .arg("--version")
         .output()
-        .ok()
-        .is_some_and(|output| output.status.success())
+        .is_ok_and(|output| output.status.success())
 }
 
 #[allow(

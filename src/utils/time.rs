@@ -1,4 +1,4 @@
-use chrono::{DateTime, Local, TimeZone as _};
+use jiff::{Timestamp, civil::Date, civil::DateTime, tz::TimeZone};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::types::UnixTimestamp;
@@ -17,17 +17,15 @@ pub fn get_timestamp_now() -> UnixTimestamp {
 }
 
 #[must_use]
-pub fn get_datetime_local(timestamp: UnixTimestamp) -> DateTime<Local> {
-    Local
-        .timestamp_opt(timestamp, 0)
-        .single()
+pub fn get_datetime_local(timestamp: UnixTimestamp) -> jiff::ZonedDateTime {
+    Timestamp::from_second(timestamp)
         .expect("valid timestamp")
+        .to_zoned_datetime(TimeZone::system())
 }
 
 #[must_use]
 pub fn get_iso8601(timestamp: UnixTimestamp) -> String {
-    let datetime = get_datetime_local(timestamp);
-    datetime.to_rfc3339()
+    get_datetime_local(timestamp).timestamp().to_string()
 }
 
 #[must_use]
@@ -37,35 +35,27 @@ pub fn timestamp_age_hours(now: UnixTimestamp, timestamp: UnixTimestamp) -> Unix
 }
 
 pub fn parse_newer_than(input: &str) -> Result<UnixTimestamp, Box<dyn core::error::Error>> {
-    if let Ok(duration) = humantime::parse_duration(input) {
+    if let Ok(duration) = awhile::parse_duration(input) {
         let now = get_timestamp_now();
         let cutoff = now - duration.as_secs().cast_signed() as UnixTimestamp;
         return Ok(cutoff);
     }
 
     // ISO-8601 datetime
-    if let Ok(datetime) = DateTime::parse_from_rfc3339(input) {
-        return Ok(datetime.timestamp());
+    if let Ok(datetime) = input.parse::<Timestamp>() {
+        return Ok(datetime.as_second());
     }
 
-    if let Ok(naive_date) = chrono::NaiveDate::parse_from_str(input, "%Y-%m-%d") {
-        let datetime = naive_date
-            .and_hms_opt(0, 0, 0)
-            .ok_or("Failed to create datetime")?;
-        let local_datetime = Local
-            .from_local_datetime(&datetime)
-            .single()
-            .ok_or("Failed to convert to local time")?;
-        return Ok(local_datetime.timestamp());
+    if let Ok(date) = input.parse::<Date>() {
+        let datetime = date.at(0, 0, 0, 0);
+        let local_datetime = datetime.to_zoned_datetime(TimeZone::system())?;
+        return Ok(local_datetime.timestamp().as_second());
     }
 
     // ISO-8601 datetime without timezone
-    if let Ok(naive_datetime) = chrono::NaiveDateTime::parse_from_str(input, "%Y-%m-%dT%H:%M:%S") {
-        let local_datetime = Local
-            .from_local_datetime(&naive_datetime)
-            .single()
-            .ok_or("Failed to convert to local time")?;
-        return Ok(local_datetime.timestamp());
+    if let Ok(datetime) = input.parse::<DateTime>() {
+        let local_datetime = datetime.to_zoned_datetime(TimeZone::system())?;
+        return Ok(local_datetime.timestamp().as_second());
     }
 
     Err(format!("Unable to parse '{input}' as a duration or date/time").into())
@@ -74,7 +64,7 @@ pub fn parse_newer_than(input: &str) -> Result<UnixTimestamp, Box<dyn core::erro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use proptest::prelude::*;
 
     #[test]
@@ -137,10 +127,10 @@ mod tests {
 
     proptest! {
         #[test]
-        fn round_trip_timestamp_serialization(timestamp in 0..=DateTime::parse_from_rfc3339("9999-12-31T23:59:59+00:00").expect("Cannot parse").timestamp()) {
+        fn round_trip_timestamp_serialization(timestamp in 0..=253_402_207_200_i64) {
             let iso8601 = get_iso8601(timestamp);
-            let parsed_datetime = DateTime::parse_from_rfc3339(&iso8601).unwrap_or_else(|_| panic!("Failed to parse ISO8601 string {iso8601}"));
-            let round_trip_timestamp = parsed_datetime.timestamp();
+            let parsed_datetime = iso8601.parse::<Timestamp>().unwrap_or_else(|_| panic!("Failed to parse ISO8601 string {iso8601}"));
+            let round_trip_timestamp = parsed_datetime.as_second();
 
             prop_assert_eq!(timestamp, round_trip_timestamp);
         }
