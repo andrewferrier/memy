@@ -19,7 +19,7 @@ fn completions(shell: Option<clap_complete::Shell>) -> Result<(), Box<dyn Error>
     let actual_shell = shell
         .or_else(clap_complete::Shell::from_env)
         .ok_or("Could not determine shell. Specify one explicitly.")?;
-    let mut cmd = Cli::command();
+    let mut cmd = utils::cli::command_without_hidden_subcommands(&Cli::command());
     let bin_name = cmd.get_name().to_owned();
     clap_complete::generate(actual_shell, &mut cmd, bin_name, &mut stdout());
     Ok(())
