@@ -207,6 +207,46 @@ pub fn parse() -> Cli {
     cli
 }
 
+/// Copy `cmd`, dropping subcommands marked hidden so generated completions omit them.
+fn leak(value: &str) -> &'static str {
+    Box::leak(value.to_owned().into_boxed_str())
+}
+
+pub fn command_without_hidden_subcommands(cmd: &clap::Command) -> clap::Command {
+    let mut out = clap::Command::new(leak(cmd.get_name()));
+    if let Some(bin) = cmd.get_bin_name() {
+        out = out.bin_name(leak(bin));
+    }
+    if let Some(version) = cmd.get_version() {
+        out = out.version(leak(version));
+    }
+    if let Some(about) = cmd.get_about() {
+        out = out.about(about.clone());
+    }
+    for alias in cmd.get_visible_aliases() {
+        out = out.visible_alias(leak(alias));
+    }
+    let visible: Vec<&str> = cmd.get_visible_aliases().collect();
+    for alias in cmd.get_all_aliases() {
+        if !visible.contains(&alias) {
+            out = out.alias(leak(alias));
+        }
+    }
+    for arg in cmd.get_arguments() {
+        out = out.arg(arg.clone());
+    }
+    if cmd.is_subcommand_required_set() {
+        out = out.subcommand_required(true);
+    }
+    for sub in cmd.get_subcommands() {
+        if sub.is_hide_set() {
+            continue;
+        }
+        out = out.subcommand(command_without_hidden_subcommands(sub));
+    }
+    out
+}
+
 #[allow(clippy::unwrap_used, reason = "unwrap() OK inside tests")]
 #[cfg(test)]
 mod tests {

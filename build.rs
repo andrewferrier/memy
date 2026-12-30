@@ -44,7 +44,7 @@ fn generate_completions(build_root_dir: &Path) -> std::io::Result<()> {
     let completions_dir = build_root_dir.join("target/completions");
     create_dir_all(&completions_dir)?;
 
-    let mut cmd = cli::Cli::command();
+    let mut cmd = cli::command_without_hidden_subcommands(&cli::Cli::command());
 
     generate_to(Bash, &mut cmd, "memy", &completions_dir)?;
     generate_to(Zsh, &mut cmd, "memy", &completions_dir)?;
