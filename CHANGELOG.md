@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.1](https://github.com/andrewferrier/memy/compare/v1.0.0...v1.0.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **completions:** omit hidden subcommands from shell completions ([45b5846](https://github.com/andrewferrier/memy/commit/45b5846276c840a69324f9c0e9b9e407314af99d))
+* **completions:** omit hidden subcommands from shell completions ([504c1c9](https://github.com/andrewferrier/memy/commit/504c1c9b01f682b9b088a613c2719ae670bb3099))
+* Package version and clippy issues ([92f308b](https://github.com/andrewferrier/memy/commit/92f308b44afeb63f1cc70e9e42621a2ae944f500))
+* Update various packages ([835b8fa](https://github.com/andrewferrier/memy/commit/835b8fae7c98d6fe162f1e1e01f577389279986f))
+* Use bash-preexec in bash hook when available, install hook last ([3e3f253](https://github.com/andrewferrier/memy/commit/3e3f2532d56d18ba0b7e3622a94cb1ecb5d59348))
+* Use bash-preexec in bash hook when available, install hook last ([d85fc4f](https://github.com/andrewferrier/memy/commit/d85fc4fb59cb96317b55bee5a6bf2941719d3f02))
+
 ## [1.0.0](https://github.com/andrewferrier/memy/compare/v0.22.0...v1.0.0) (2026-08-16)
 
 
